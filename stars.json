@@ -1,7 +1,7 @@
 {
  "repo": "Rimagination/scansci-pdf",
- "updated": "2026-11-26",
- "stars": 1268,
+ "updated": "2026-11-27",
+ "stars": 1271,
  "daily": [
   {
    "date": "2026-05-03",
@@ -834,6 +834,10 @@
   {
    "date": "2026-11-26",
    "stars": 1268
+  },
+  {
+   "date": "2026-11-27",
+   "stars": 1271
   }
  ]
 }
