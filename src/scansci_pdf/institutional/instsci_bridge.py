@@ -69,6 +69,29 @@ def _any_institutional_configured(config: dict[str, Any]) -> bool:
     )
 
 
+def _institution_query(config: dict[str, Any]) -> str:
+    """Return the institution name used by browser/WAYF automation.
+
+    WebVPN school names take precedence. CARSI deployments commonly configure
+    only ``carsi_idp_name``; falling back to it keeps IEEE/Elsevier browser
+    login from stalling on an empty institution search. Known Chinese names are
+    translated to the English tokens used by publisher WAYF pages.
+    """
+    query = str(config.get("vpnsci_school") or "").strip()
+    if query:
+        return query
+    if not config.get("carsi_enabled"):
+        return ""
+    query = str(config.get("carsi_idp_name") or "").strip()
+    if not query:
+        return ""
+    try:
+        from .._publisher_strategies_core import _IDP_MAP
+    except ImportError:
+        return query
+    return _IDP_MAP.get(query, query)
+
+
 # ---------------------------------------------------------------------------
 # Mode 1: External instsci package
 # ---------------------------------------------------------------------------
@@ -264,7 +287,7 @@ def _try_session_broker(
             publisher=publisher_name,
             records=[{"doi": doi}],
             output_dir=str(output_path.parent),
-            institution=config.get("vpnsci_school", ""),
+            institution=_institution_query(config),
             login_timeout=300,
             pdf_timeout=60,
             post_login_hold=0,
@@ -323,7 +346,7 @@ def _try_browser_batch_download(
         return None
 
     record = PaperRecord(doi=doi)
-    institution_query = config.get("vpnsci_school", "")
+    institution_query = _institution_query(config)
     login_timeout = config.get("browser_login_timeout", 300)
 
     downloader = PublisherBatchDownloader(
