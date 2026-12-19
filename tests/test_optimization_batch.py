@@ -53,6 +53,82 @@ class StructuralCooldownTests(unittest.TestCase):
         self.assertFalse(scihub._wall_guard("https://sci-hub.ru", self.cfg))
 
 
+class HomepageCanaryProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(domain_db.close_connection)
+        self.cfg = {"cache_dir": str(Path(self.tmp.name) / "cache")}
+        domain_db.reset_wall_state(self.cfg)
+        self.addCleanup(lambda: (domain_db.close_connection(), domain_db.reset_wall_state(self.cfg)))
+
+    def test_healthy_mirror_unindexed_doi_does_not_cooldown_and_caches(self):
+        calls = []
+
+        def fake_solve(url, cfg, max_timeout=30000):
+            calls.append(url)
+            if scihub._CANARY_DOI in url:
+                return {"solution": {"response": ARTICLE}}
+            return {"solution": {"response": AL_HOMEPAGE}}
+
+        notes = []
+        with patch("scansci_pdf.browser_engine.solve_url", side_effect=fake_solve):
+            res = scihub._browser_first_download(
+                "https://sci-hub.vg/10.1000/unindexed-1",
+                "10.1000/unindexed-1",
+                Path(self.tmp.name) / "a.pdf",
+                self.cfg,
+                fail_notes=notes,
+            )
+            self.assertIsNone(res)
+            self.assertEqual(notes, ["not_in_library"])
+            self.assertFalse(scihub._wall_guard("sci-hub.vg", self.cfg))
+            self.assertEqual(len(calls), 2)
+
+            # Second unindexed DOI within 2h TTL hits cache (no extra canary request)
+            notes2 = []
+            scihub._browser_first_download(
+                "https://sci-hub.vg/10.1000/unindexed-2",
+                "10.1000/unindexed-2",
+                Path(self.tmp.name) / "b.pdf",
+                self.cfg,
+                fail_notes=notes2,
+            )
+            self.assertEqual(notes2, ["not_in_library"])
+            self.assertEqual(len(calls), 3)
+
+    def test_dead_mirror_fails_canary_and_cools_down_immediately(self):
+        notes = []
+        with patch("scansci_pdf.browser_engine.solve_url", return_value={"solution": {"response": AL_HOMEPAGE}}):
+            scihub._browser_first_download(
+                "https://sci-hub.al/10.1000/any-doi",
+                "10.1000/any-doi",
+                Path(self.tmp.name) / "c.pdf",
+                self.cfg,
+                fail_notes=notes,
+            )
+        self.assertEqual(notes, ["structural_homepage"])
+        self.assertTrue(scihub._wall_guard("sci-hub.al", self.cfg))
+
+    def test_inconclusive_canary_does_not_false_ban_mirror(self):
+        def fake_solve(url, cfg, max_timeout=30000):
+            if scihub._CANARY_DOI in url:
+                return {"solution": {"response": VG_VERIFICATION}}
+            return {"solution": {"response": AL_HOMEPAGE}}
+
+        notes = []
+        with patch("scansci_pdf.browser_engine.solve_url", side_effect=fake_solve):
+            scihub._browser_first_download(
+                "https://sci-hub.ee/10.1000/any-doi",
+                "10.1000/any-doi",
+                Path(self.tmp.name) / "d.pdf",
+                self.cfg,
+                fail_notes=notes,
+            )
+        self.assertEqual(notes, ["not_in_library"])
+        self.assertFalse(scihub._wall_guard("sci-hub.ee", self.cfg))
+
+
 import time  # noqa: E402
 
 
