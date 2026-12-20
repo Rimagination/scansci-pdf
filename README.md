@@ -5,7 +5,8 @@
   <a href="https://pypi.org/project/scansci-pdf/"><img alt="PyPI" src="https://img.shields.io/pypi/v/scansci-pdf?style=flat-square" /></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-0F766E?style=flat-square" /></a>
 
-  不用懂代码，也不用记命令。把论文题目、链接或清单交给 Agent，它帮你找、帮你下、帮你整理。
+  按 DOI、标题或文献清单查找论文，批量下载有权访问的 PDF 并导出引用。<br>
+  Find papers by title or DOI, download available PDFs in batches and export citations.
 </div>
 
 <p align="center">
@@ -14,12 +15,13 @@
   <a href="#开始使用">开始使用</a> ·
   <a href="#你会得到什么">你会得到什么</a> ·
   <a href="#使用边界">使用边界</a> ·
-  <a href="#进阶参考">进阶参考</a>
+  <a href="#进阶参考">进阶参考</a> ·
+  <a href="#english">English</a>
 </p>
 
 ## 这是什么
 
-**ScanSci PDF 是面向 AI Agent 的学术文献获取与发现工具。**给它 DOI、arXiv ID、文章链接、文献清单，或一个研究问题；它会按当前配置查找候选来源，并尝试获取可访问的文献，把结果整理为 PDF、引用和附件。
+**ScanSci PDF 是面向 AI Agent 的学术文献获取与发现工具。** 给它 DOI、arXiv ID、文章链接、文献清单，或一个研究问题；它会按当前配置查找候选来源，并尝试获取可访问的文献，把结果整理为 PDF、引用和附件。
 
 它提供 Agent Skill / 插件、MCP Server 和 CLI 三种入口。你可以直接用自然语言提出任务，也可以把命令接入脚本或批处理流程。
 
@@ -46,6 +48,10 @@
 批量任务可以先分类哪些能直接获取、哪些需要机构权限。下载失败时会返回渠道失败原因和下一步建议。
 
 ## 开始使用
+
+**有一份 DOI 清单时**，可以先核对来源，再决定下载范围。
+
+> 读取这份 CSV，按 DOI 去重。只查开放获取和我有权限的机构来源，先列出能获取和需要登录的论文。等我确认后再下载 PDF、导出 BibTeX，并单列失败项。
 
 ### Agent 插件
 
@@ -101,3 +107,22 @@ scansci-pdf get 10.1038/nature12373
 - [反爬与镜像维护手册](docs/PLAYBOOK.md)：维护者与高级用户参考。
 - [Issues](https://github.com/Rimagination/scansci-pdf/issues)：报告问题或提出需求。
 - 许可证：[MIT](LICENSE)。
+
+## English
+
+**ScanSci PDF** is an agent skill, MCP server and CLI for academic paper search and batch PDF downloads. Give it a title, DOI, arXiv ID, article URL or bibliography. It can also search by topic before you choose what to download.
+
+### Try a DOI list
+
+With Python 3.11 or later, install the [PyPI package](https://pypi.org/project/scansci-pdf/) and check your setup.
+
+```bash
+python -m pip install scansci-pdf
+scansci-pdf check
+```
+
+For an agent workflow, follow the [client setup guide](docs/REFERENCE.md) and attach your CSV.
+
+> Deduplicate this list by DOI. Check open access and my authorized institutional sources only. Show which papers need sign-in. Wait for confirmation before downloading PDFs, exporting BibTeX and listing unresolved items.
+
+The tool can export BibTeX, RIS and EndNote records. Subscription access depends on your own credentials. Check the configured sources before downloading. To restrict retrieval to open and authorized sources, use `scansci-pdf config-cmd download_strategy legal_only`. Scanned pages require a separate OCR tool.
