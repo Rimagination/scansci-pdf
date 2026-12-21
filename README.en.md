@@ -120,3 +120,19 @@ For MCP, configure your client to launch `scansci-pdf run` over stdio. The [tech
 - [Technical reference](docs/REFERENCE.md) covers clients, sources, institutional access, and troubleshooting (in Chinese).
 - [Maintenance guide](docs/PLAYBOOK.md) for maintainers and advanced users (in Chinese).
 - [Report an issue](https://github.com/Rimagination/scansci-pdf/issues) · [MIT license](LICENSE)
+
+## About the author
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Rimagination/easygee/main/assets/readme/author-card.webp"><img src="https://raw.githubusercontent.com/Rimagination/easygee/main/assets/readme/author-card.webp" width="800" alt="Contact card for 川柏同学 with GitHub handle Rimagination and a WeChat QR code. Open the full-size image."></a>
+</p>
+
+## Star History
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=Rimagination%2Fscansci-pdf&amp;type=date&amp;legend=top-left">
+    <img src="./star-history.svg" width="720" alt="GitHub star history for Rimagination/scansci-pdf">
+  </a>
+</p>
+
+[Open the interactive Star History chart](https://www.star-history.com/?repos=Rimagination%2Fscansci-pdf&type=date&legend=top-left)
