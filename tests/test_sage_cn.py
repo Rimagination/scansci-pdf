@@ -71,6 +71,12 @@ def test_saved_sage_cn_session_requires_live_domain_cookie(tmp_path):
     assert has_saved_sage_cn_session(config)
 
 
+def test_saved_sage_cn_session_accepts_playwright_session_sentinel(tmp_path):
+    config = {"cache_dir": str(tmp_path)}
+    _save_cookie(tmp_path, expires=-1)
+    assert has_saved_sage_cn_session(config)
+
+
 class _FakeResponse:
     def __init__(self, *, text: str = "", body: bytes = b"", content_type: str = "text/html"):
         self.status_code = 200
