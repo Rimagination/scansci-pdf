@@ -108,13 +108,29 @@ class CARSIClient:
             log.info(f"   [CARSI] No valid session for {publisher}. Opening browser...")
             return self._browser_login(publisher)
 
-    def fetch(self, url: str, **kwargs) -> requests.Response | None:
-        """Fetch a URL using CARSI-authenticated session."""
+    def fetch(
+        self,
+        url: str,
+        auth_failed: set[str] | None = None,
+        **kwargs,
+    ) -> requests.Response | None:
+        """Fetch a URL using CARSI-authenticated session.
+
+        ``auth_failed`` is a request-scoped set of publishers whose sign-in
+        already failed: those publishers are skipped without opening a browser,
+        and a new login failure is recorded in it.
+        """
         publisher = detect_publisher(url)
         if not publisher:
             return None
 
+        if auth_failed is not None and publisher in auth_failed:
+            log.info(f"   [CARSI] Skipping {publisher}: sign-in already failed for this request")
+            return None
+
         if not self.login(publisher):
+            if auth_failed is not None:
+                auth_failed.add(publisher)
             return None
 
         sess = self._get_session(publisher)
