@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
+import pytest
 import requests
 
 from scansci_pdf import _publisher_strategies_core as core
@@ -71,10 +73,20 @@ def test_saved_sage_cn_session_requires_live_domain_cookie(tmp_path):
     assert has_saved_sage_cn_session(config)
 
 
-def test_saved_sage_cn_session_accepts_playwright_session_sentinel(tmp_path):
+@pytest.mark.parametrize(
+    ("expires", "expected"),
+    [
+        (0, True),
+        (-1, True),
+        (time.time() + 3600, True),
+        (1, False),
+        (-5, False),
+    ],
+)
+def test_saved_sage_cn_session_accepts_playwright_session_sentinel(tmp_path, expires, expected):
     config = {"cache_dir": str(tmp_path)}
-    _save_cookie(tmp_path, expires=-1)
-    assert has_saved_sage_cn_session(config)
+    _save_cookie(tmp_path, expires=expires)
+    assert has_saved_sage_cn_session(config) is expected
 
 
 class _FakeResponse:
