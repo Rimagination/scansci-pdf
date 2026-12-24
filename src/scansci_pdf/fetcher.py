@@ -675,6 +675,8 @@ class PaperFetcher:
         try:
             carsi = CARSIClient(self.config)
             resp = carsi.fetch(pdf_url, auth_failed=auth_failed)
+            if resp is None:
+                return None
             resp.raise_for_status()
             ct = resp.headers.get("content-type", "").lower()
             if "pdf" in ct and len(resp.content) > 10000:
@@ -696,6 +698,8 @@ class PaperFetcher:
         try:
             carsi = CARSIClient(self.config)
             resp = carsi.fetch(url, auth_failed=auth_failed)
+            if resp is None:
+                return None
             resp.raise_for_status()
             ct = resp.headers.get("content-type", "").lower()
             if "pdf" in ct:

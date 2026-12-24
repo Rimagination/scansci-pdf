@@ -111,13 +111,14 @@ class CARSIClient:
     def fetch(
         self,
         url: str,
+        *,
         auth_failed: set[str] | None = None,
         **kwargs,
     ) -> requests.Response | None:
         """Fetch a URL using CARSI-authenticated session.
 
         ``auth_failed`` is a request-scoped set of publishers whose sign-in
-        already failed: those publishers are skipped without opening a browser,
+        already failed (failed, cancelled or timed-out login): those publishers are skipped without opening a browser,
         and a new login failure is recorded in it.
         """
         publisher = detect_publisher(url)
