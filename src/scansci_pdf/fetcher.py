@@ -262,10 +262,11 @@ class PaperFetcher:
 
         # Step 4: Try CARSI federated access
         if self.config.get("carsi_enabled") and doi:
-            carsi_paper = self._try_carsi_pdf(doi, url, paper)
+            carsi_auth_failed: set[str] = set()
+            carsi_paper = self._try_carsi_pdf(doi, url, paper, carsi_auth_failed)
             if _check("carsi_pdf", carsi_paper):
                 return carsi_paper
-            carsi_paper = self._try_carsi_html(url, paper)
+            carsi_paper = self._try_carsi_html(url, paper, carsi_auth_failed)
             if _check("carsi_html", carsi_paper):
                 return carsi_paper
 
@@ -656,7 +657,13 @@ class PaperFetcher:
         paths.append(f"/doi/pdf/{doi}")
         return paths
 
-    def _try_carsi_pdf(self, doi: str, resolved_url: str, paper: Paper) -> Paper | None:
+    def _try_carsi_pdf(
+        self,
+        doi: str,
+        resolved_url: str,
+        paper: Paper,
+        auth_failed: set[str] | None = None,
+    ) -> Paper | None:
         from .sources.carsi import CARSIClient
 
         pdf_url = self._build_publisher_pdf_url(doi, resolved_url)
@@ -667,7 +674,9 @@ class PaperFetcher:
         self._rate_limit()
         try:
             carsi = CARSIClient(self.config)
-            resp = carsi.fetch(pdf_url)
+            resp = carsi.fetch(pdf_url, auth_failed=auth_failed)
+            if resp is None:
+                return None
             resp.raise_for_status()
             ct = resp.headers.get("content-type", "").lower()
             if "pdf" in ct and len(resp.content) > 10000:
@@ -679,14 +688,18 @@ class PaperFetcher:
             logger.warning("CARSI PDF failed: %s", e)
         return None
 
-    def _try_carsi_html(self, url: str, paper: Paper) -> Paper | None:
+    def _try_carsi_html(
+        self, url: str, paper: Paper, auth_failed: set[str] | None = None
+    ) -> Paper | None:
         from .sources.carsi import CARSIClient
 
         logger.info("Trying CARSI HTML: %s", url)
         self._rate_limit()
         try:
             carsi = CARSIClient(self.config)
-            resp = carsi.fetch(url)
+            resp = carsi.fetch(url, auth_failed=auth_failed)
+            if resp is None:
+                return None
             resp.raise_for_status()
             ct = resp.headers.get("content-type", "").lower()
             if "pdf" in ct:
