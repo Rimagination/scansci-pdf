@@ -126,6 +126,8 @@ _WALL_MIN_SPACING_SEC = 25.0     # min gap between verification solves
 _WALL_COOLDOWN_BASE_SEC = 90.0   # first persistent-wall cooldown
 _WALL_COOLDOWN_CAP_SEC = 900.0   # never cool down longer than this
 _MIRROR_STRUCTURAL_COOLDOWN_SEC = 7200.0  # structurally broken mirror: skip 2h
+_CANARY_DOI = "10.1038/171737a0"  # Watson & Crick (1953) Nature — positive control in every live mirror
+_CANARY_HEALTHY_TTL_SEC = _MIRROR_STRUCTURAL_COOLDOWN_SEC  # 2h cache (symmetric with structural cooldown)
 
 # Serialize INTERACTIVE Turnstile solving across pool workers. Each pool
 # worker owns a browser, so without this lock N workers hitting a gate open N
@@ -194,6 +196,37 @@ def _classify_mirror_page(html: str) -> str:
     if "search proxy to download" in low:
         return "homepage"
     return "other"
+
+
+def _verify_mirror_canary(base_url: str, domain: str, config: dict[str, Any]) -> str:
+    """Distinguish 'target DOI not in library' from 'structurally dead homepage shell'.
+
+    Returns:
+        'healthy'      - mirror recently proved healthy or canary DOI resolved a PDF
+        'broken'       - even the 1953 Watson & Crick canary returned a homepage shell
+        'inconclusive' - canary hit a network/challenge error; avoid false cooldown
+    """
+    st = domain_db.get_wall_state(domain, config)
+    if (
+        st["walls"] == 0
+        and st["cooldown_until"] == 0.0
+        and st["last_solve"] > 0.0
+        and (time.time() - st["last_solve"]) < _CANARY_HEALTHY_TTL_SEC
+    ):
+        return "healthy"
+    from ..browser_engine import solve_url
+    from ..pdf_utils import extract_pdf_url_from_html
+    canary_url = f"{base_url.rstrip('/')}/{_CANARY_DOI}"
+    res = solve_url(canary_url, config, max_timeout=15000)
+    html = (res or {}).get("solution", {}).get("response", "")
+    if not html:
+        return "inconclusive"
+    if extract_pdf_url_from_html(html, canary_url):
+        _note_wall_success(domain, config)
+        return "healthy"
+    if _classify_mirror_page(html) == "homepage":
+        return "broken"
+    return "inconclusive"
 
 
 def _racing_browser_headless(config: dict[str, Any]) -> bool:
@@ -455,10 +488,22 @@ def _browser_first_download(
         # fixed timeout every paper until cooled down — note once, skip for hours.
         kind = _classify_mirror_page(html)
         if kind == "homepage":
-            _note_structural(domain, config)
-            log.info(f"   [browser-first] {domain} serves its homepage shell — structural, cooling down")
-            if fail_notes is not None:
-                fail_notes.append("structural_homepage")
+            parsed = urlparse(landing_url)
+            base_url = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else domain
+            verdict = _verify_mirror_canary(base_url, domain, config)
+            if verdict == "broken":
+                _note_structural(domain, config)
+                log.info(f"   [browser-first] {domain} canary ({_CANARY_DOI}) also returned homepage shell — structural, cooling down")
+                if fail_notes is not None:
+                    fail_notes.append("structural_homepage")
+            elif verdict == "healthy":
+                log.info(f"   [browser-first] {domain} homepage shell for {doi}, but canary is healthy — treating as not_in_library")
+                if fail_notes is not None:
+                    fail_notes.append("not_in_library")
+            else:
+                log.info(f"   [browser-first] {domain} homepage shell for {doi} (canary inconclusive) — skipping without cooldown")
+                if fail_notes is not None:
+                    fail_notes.append("not_in_library")
             return None
         if kind == "turnstile":
             if _racing_browser_headless(config) or not config.get("scihub_turnstile_click", True):
