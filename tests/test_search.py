@@ -179,6 +179,28 @@ class SearchPapersMetadataTests(unittest.TestCase):
         with patch.object(search, "_resolve_author", return_value=None):
             self.assertEqual(search.search_papers(author="Nobody Here"), [])
 
+    def test_merge_and_sort_handle_null_or_empty_metadata_and_non_positive_limit(self):
+        merged = search._merge_search_results(
+            [{"doi": "10.1/a", "title": "Paper A", "cited_by_count": None, "year": ""}],
+            [
+                {"doi": "10.1/a", "title": "Paper A", "cited_by_count": 7, "year": 2024},
+                {"doi": "10.1/b", "title": "Paper B", "cited_by_count": None, "year": None},
+            ],
+        )
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["cited_by_count"], 7)
+
+        search._sort_search_results(merged, "cited_by_count")
+        self.assertEqual([r["doi"] for r in merged], ["10.1/a", "10.1/b"])
+
+        search._sort_search_results(merged, "publication_date")
+        self.assertEqual([r["doi"] for r in merged], ["10.1/a", "10.1/b"])
+
+        self.assertEqual(search.search_papers("llm", limit=0), [])
+        self.assertEqual(search.search_papers("llm", limit=-1), [])
+        self.assertEqual(search.search_papers_v2("llm", limit=0), [])
+        self.assertEqual(search.search_papers_v2("llm", limit=-1), [])
+
 
 if __name__ == "__main__":
     unittest.main()
