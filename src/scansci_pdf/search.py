@@ -364,6 +364,25 @@ def _search_sciverse_meta(
     return []
 
 
+def _safe_int(value: Any, default: int = 0) -> int:
+    """Coerce optional numeric metadata (e.g. None or empty string) to int."""
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        return value
+    try:
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _sort_search_results(results: list[dict[str, Any]], sort: str | None) -> None:
+    if sort == "cited_by_count":
+        results.sort(key=lambda x: _safe_int(x.get("cited_by_count")), reverse=True)
+    elif sort == "publication_date":
+        results.sort(key=lambda x: _safe_int(x.get("year")), reverse=True)
+
+
 def search_papers_v2(
     query: str = "",
     limit: int = 10,
@@ -388,6 +407,8 @@ def search_papers_v2(
     Result fields are unchanged (doi/title/authors/year/cited_by_count/is_oa/
     oa_url/source) so existing callers are unaffected.
     """
+    if limit <= 0:
+        return []
     if author_id or author:
         return search_papers(
             query, limit=limit, year_from=year_from, year_to=year_to, sort=sort,
@@ -432,11 +453,8 @@ def search_papers_v2(
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
 
-    if sort == "cited_by_count":
-        results.sort(key=lambda x: x.get("cited_by_count", 0), reverse=True)
-    elif sort == "publication_date":
-        results.sort(key=lambda x: x.get("year", 0), reverse=True)
-    return results[:limit]
+    _sort_search_results(results, sort)
+    return results[: max(0, limit)]
 
 
 def _query_has_cjk(query: str) -> bool:
@@ -544,7 +562,7 @@ def _merge_search_results(
             if not existing.get("is_oa") and item.get("is_oa"):
                 existing["is_oa"] = True
                 existing["oa_url"] = item.get("oa_url", "")
-            if item.get("cited_by_count", 0) > existing.get("cited_by_count", 0):
+            if _safe_int(item.get("cited_by_count")) > _safe_int(existing.get("cited_by_count")):
                 existing["cited_by_count"] = item["cited_by_count"]
             for field in (
                 "doc_id", "unique_id", "snippet", "primary_topic",
@@ -602,7 +620,12 @@ def search_papers(
     - `author`: resolves author name → OpenAlex author ID → works
     - `author_id`: directly searches works by OpenAlex author ID
     """
+    if limit <= 0:
+        return []
+
     # --- Author-based search (fast path) ---
+    if limit <= 0:
+        return []
     if author_id or author:
         match: AuthorMatch | None = None
         if author and not author_id:
@@ -672,12 +695,9 @@ def search_papers(
     # Deduplicate by DOI, falling back to normalized title for DOI-less rows
     # (Chinese NCPSSD records and Sciverse hits can lack a DOI).
     merged = _merge_search_results(all_results, [])
-    if sort == "cited_by_count":
-        merged.sort(key=lambda x: x.get("cited_by_count", 0), reverse=True)
-    elif sort == "publication_date":
-        merged.sort(key=lambda x: x.get("year", 0), reverse=True)
+    _sort_search_results(merged, sort)
 
-    return merged[:limit]
+    return merged[: max(0, limit)]
 
 
 def _search_semantic_scholar(
