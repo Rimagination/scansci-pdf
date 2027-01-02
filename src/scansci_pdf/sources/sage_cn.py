@@ -73,7 +73,7 @@ def has_saved_sage_cn_session(config: dict[str, Any]) -> bool:
                     domain == "sage.cnpereading.com"
                     or domain.endswith(".sage.cnpereading.com")
                 )
-                and (not expires or expires > now)
+                and (expires in (-1, 0) or expires > now)
             ):
                 return True
     return False
