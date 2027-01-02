@@ -514,6 +514,25 @@ def grey_allowed(config: dict[str, Any] | None) -> bool:
     return cfg.get("download_strategy", "fastest") != "legal_only"
 
 
+def _institutional_configured(config: dict[str, Any] | None) -> bool:
+    """Whether an interactive institutional cascade is configured.
+
+    Elsevier API access is deliberately excluded: the fast lane already tries
+    it, so an API key alone must not trigger a second, browser-based attempt.
+    """
+    cfg = config or {}
+    return bool(
+        (cfg.get("carsi_enabled") and str(cfg.get("carsi_idp_name") or "").strip())
+        or (
+            cfg.get("vpnsci_enabled")
+            and (str(cfg.get("vpnsci_school") or "").strip() or cfg.get("vpnsci_base_url"))
+        )
+        or (cfg.get("ezproxy_enabled") and cfg.get("ezproxy_login_url"))
+        or str(cfg.get("instsci_school") or "").strip()
+        or cfg.get("instsci_base_url")
+    )
+
+
 def run_lanes(
     entries: list[QueueEntry],
     output_dir: str | Path,
@@ -578,6 +597,22 @@ def run_lanes(
             ),
         )
         results += _normalize_engine_results(raw)
+
+    # Fast-lane and grey-lane failures must overflow into the institutional
+    # cascade when one is configured. Previously only entries explicitly marked
+    # ``channel=institution`` reached this lane, so paywalled Elsevier/IEEE/T&F
+    # papers failed even with valid CARSI/WebVPN credentials.
+    if allow_institution and _institutional_configured(config):
+        successful = {
+            str(row.get("doi") or "").strip().lower()
+            for row in results
+            if row.get("success")
+        }
+        for row in results:
+            doi = str(row.get("doi") or "").strip()
+            if doi and not row.get("success") and doi.lower() not in successful:
+                inst.append(doi)
+        inst = list(dict.fromkeys(inst))
 
     if inst and allow_institution:
         from .institutional.config_adapter import ConfigAdapter
